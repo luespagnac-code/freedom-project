@@ -328,8 +328,8 @@ img { max-width: 100%; display: block; }
   background: rgba(216, 235, 249, 0.12);
   padding: 8px 20px;
   border-radius: 999px;
-  transform: rotate(-2deg);
-  margin: 8px 0 24px;
+  transform: rotate(-7deg);
+  margin: 26px 0 36px;
 }
 
 .problema-body .highlight {
@@ -580,7 +580,7 @@ img { max-width: 100%; display: block; }
   .site-footer { grid-template-columns: 1fr; }
 }
 
-/* Método: Ordená · Ofrecé · Facturá */
+/* Método O.L.A.: Ordená · Lanzá · Ampliá */
 
 .metodo {
   padding: 72px 6vw 64px;
@@ -605,7 +605,8 @@ img { max-width: 100%; display: block; }
 }
 
 .metodo-sub {
-  margin: 0 0 40px;
+  max-width: 620px;
+  margin: 0 auto 40px;
   opacity: 0.9;
 }
 
@@ -733,7 +734,6 @@ img { max-width: 100%; display: block; }
   background-size: 100% 0.38em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  display: inline-block;
   padding: 0 0.08em;
   animation: marcador 0.9s cubic-bezier(0.22, 0.8, 0.24, 1) 0.5s both;
 }
@@ -827,3 +827,109 @@ img { max-width: 100%; display: block; }
 
 .dudas li:nth-child(2) { background: var(--nebula); }
 .dudas li:nth-child(3) { background: var(--yellow); }
+
+/* Invitación debajo de los tres pasos */
+
+.servicio-block.metodo-invitacion {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.servicio-block.metodo-invitacion p {
+  max-width: 620px !important;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Dolores: frases en dos columnas */
+
+.dudas { display: grid; grid-template-columns: 1fr 1fr; }
+.dudas li { border-radius: 18px; font-size: 0.95rem; line-height: 1.4; }
+
+@media (max-width: 640px) {
+  .dudas { grid-template-columns: 1fr; }
+}
+
+/* Qué incluye la oferta */
+
+.incluye {
+  max-width: 820px;
+  margin: 0 auto 36px;
+  text-align: left;
+}
+
+.incluye h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.4rem;
+  text-align: center;
+  margin: 24px 0 18px;
+}
+
+.datos {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 0 0 20px;
+  padding: 0;
+  text-align: center;
+}
+
+.datos li {
+  background: var(--seashell-pure);
+  border-radius: 20px;
+  padding: 20px 16px;
+  font-size: 0.95rem;
+}
+
+.datos strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.25rem;
+  margin-bottom: 4px;
+}
+
+.entregables {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 32px;
+  margin: 0 0 24px;
+  padding: 0;
+}
+
+.entregables li {
+  position: relative;
+  padding-left: 30px;
+}
+
+/* Tilde dibujado con CSS */
+.entregables li::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 0.25em;
+  width: 6px;
+  height: 12px;
+  border-right: 3px solid var(--copper);
+  border-bottom: 3px solid var(--copper);
+  transform: rotate(45deg);
+}
+
+.bonus {
+  background: var(--nebula);
+  border-radius: 18px;
+  padding: 18px 22px;
+  margin: 0 0 16px;
+}
+
+.diferencial { margin: 0; text-align: center; }
+
+@media (max-width: 640px) {
+  .datos,
+  .entregables { grid-template-columns: 1fr; }
+}
+
+.problema-body .highlight { white-space: nowrap; }
