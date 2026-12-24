@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Plataforma de cursos · Freedom Project - Luciana Espagnac
+service cloud.firestore {
+  match /databases/{base}/documents {
+    function esAdmin() {
+      return request.auth != null && request.auth.uid == 'PEGAR_UID_ADMIN';
+    }
+    function ruta(coleccion, id) {
+      return /databases/$(base)/documents/$(coleccion)/$(id);
+    }
+    function miCuentaNueva() {
+      return getAfter(ruta('cuentas', request.auth.uid)).data;
+    }
+
+    // La persona vinculada a esta cuenta. Si ya no está vinculada, la regla falla.
+    function tengoCurso(cursoId) {
+      let cuenta = get(ruta('cuentas', request.auth.uid)).data;
+      let persona = get(ruta('personas', cuenta.persona_id)).data;
+      return persona.user_id == request.auth.uid && cursoId in persona.cursos;
+    }
+
+    match /cursos/{cursoId} {
+      allow read, write: if esAdmin();
+      allow get: if request.auth != null && resource.data.publicado == true && tengoCurso(cursoId);
+    }
+
+    match /personas/{personaId} {
+      allow read, write: if esAdmin();
+      allow get: if request.auth != null && resource.data.user_id == request.auth.uid;
+
+      // Su propio progreso, y nada más de su ficha.
+      allow update: if request.auth != null
+        && resource.data.user_id == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hechas', 'ultimo_ingreso'])
+        && request.resource.data.hechas is map
+        && request.resource.data.hechas.size() <= 3000
+        && request.resource.data.ultimo_ingreso == request.time;
+
+      // Aceptar la invitación: se une la cuenta con la ficha, con el código correcto.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['user_id', 'invitacion', 'ultimo_ingreso'])
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.invitacion == null
+        && request.resource.data.ultimo_ingreso == request.time
+        && resource.data.invitacion is string
+        && miCuentaNueva().persona_id == personaId
+        && miCuentaNueva().codigo == resource.data.invitacion;
+    }
+
+    // Quien tiene el enlace puede leer esa invitación, pero nadie puede listarlas.
+    match /invitaciones/{codigo} {
+      allow read, write: if esAdmin();
+      allow get: if resource == null || resource.data.vence > request.time;
+      allow delete: if request.auth != null && miCuentaNueva().codigo == codigo;
+    }
+
+    // Une una cuenta (uid) con una persona. Solo se crea con una invitación
+    // vigente para ese mismo email, que se borra en la misma operación.
+    match /cuentas/{uid} {
+      function invitacionValida() {
+        let codigo = request.resource.data.codigo;
+        let invitacion = get(ruta('invitaciones', codigo)).data;
+        return invitacion.vence > request.time
+          && invitacion.email == request.auth.token.email
+          && invitacion.persona_id == request.resource.data.persona_id
+          && !existsAfter(ruta('invitaciones', codigo))
+          && getAfter(ruta('personas', invitacion.persona_id)).data.user_id == uid;
+      }
+      allow read, delete: if esAdmin();
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['persona_id', 'codigo'])
+        && invitacionValida();
+    }
+  }
+}

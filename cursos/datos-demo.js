@@ -1,4 +1,4 @@
-// Modo demo: mismos métodos que datos-supabase.js, con datos inventados que
+// Modo demo: mismos métodos que datos-firebase.js, con datos inventados que
 // quedan guardados solo en este navegador.
 function crearDatosDemo() {
   const CLAVE = 'freedom-cursos-demo-1';
@@ -68,6 +68,7 @@ function crearDatosDemo() {
 
     async entrarComo(quien) { estado.sesion = quien; guardar(); },
     async reiniciar() { estado = { ...inicial(), sesion: estado.sesion && 'admin' }; guardar(); },
+    async recuperar() {},
     async salir() { estado.sesion = null; guardar(); },
 
     async verInvitacion(codigo) {
@@ -95,19 +96,20 @@ function crearDatosDemo() {
     },
 
     async crear(tabla, fila) {
-      if (tabla === 'personas' && base().personas.some((p) => p.email === fila.email)) {
-        throw Object.assign(new Error('duplicado'), { code: '23505' });
-      }
-      const nueva = { id: nuevoId(), creado_en: new Date().toISOString(), ...fila };
+      const nueva = { id: nuevoId(), orden: base()[tabla].length, ...fila };
       base()[tabla].push(nueva);
       guardar();
       return nueva;
     },
 
     async cambiar(tabla, id, cambios) {
-      const fila = Object.assign(base()[tabla].find((f) => f.id === id), cambios);
+      Object.assign(base()[tabla].find((f) => f.id === id), cambios);
       guardar();
-      return fila;
+    },
+
+    async ordenar(tabla, ids) {
+      ids.forEach((id, orden) => { base()[tabla].find((f) => f.id === id).orden = orden; });
+      guardar();
     },
 
     async borrar(tabla, id) {
@@ -132,8 +134,8 @@ function crearDatosDemo() {
       guardar();
     },
 
-    async invitar(personaId) {
-      const persona = base().personas.find((p) => p.id === personaId);
+    async invitar({ id }) {
+      const persona = base().personas.find((p) => p.id === id);
       Object.assign(persona, { invitacion: nuevoId(), user_id: null });
       guardar();
       return persona.invitacion;

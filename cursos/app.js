@@ -1,4 +1,4 @@
-const datos = CONFIG.supabaseUrl && CONFIG.supabaseClave ? crearDatosSupabase(CONFIG) : crearDatosDemo();
+const datos = CONFIG.firebase ? crearDatosFirebase(CONFIG) : crearDatosDemo();
 const app = document.getElementById('app');
 const dialogo = document.getElementById('dialogo');
 
@@ -125,8 +125,8 @@ const vistaEntrar = () => puerta(datos.demo ? html`
     <label>Contraseña<input id="entrar-clave" name="clave" type="password" autocomplete="current-password" required></label>
     <p class="error" role="alert"></p>
     <button>Entrar</button>
-  </form>
-  <p class="nota">¿Olvidaste tu contraseña? Escribile a Luciana y te manda un enlace para crear otra. Tu progreso no se pierde.</p>`);
+    <button type="button" class="suave" data-accion="olvide">Olvidé mi contraseña</button>
+  </form>`);
 
 const vistaInvitacion = (codigo, invitacion) => puerta(invitacion ? html`
   <h1>Hola, ${invitacion.nombre}</h1>
@@ -137,6 +137,7 @@ const vistaInvitacion = (codigo, invitacion) => puerta(invitacion ? html`
     <p class="nota" id="inv-nota">Mínimo 8 caracteres.</p>
     <p class="error" role="alert"></p>
     <button>Crear contraseña y entrar</button>
+    ${!datos.demo && html`<button type="button" class="suave" data-accion="olvide">Olvidé mi contraseña</button>`}
   </form>` : html`
   <h1>Este enlace ya no sirve</h1>
   <p>Puede que ya lo hayas usado o que haya vencido. Si ya creaste tu contraseña, entrá con tu email. Si no, pedile a Luciana un enlace nuevo.</p>
@@ -174,7 +175,8 @@ function vistaPersona(persona) {
   return marco(html`
     <a class="volver" href="#personas">Volver a Personas</a>
     <div class="titulo"><div><h1>${persona.nombre}</h1><p class="nota">${persona.email}</p></div>
-      <button data-accion="invitar" data-id="${persona.id}">${persona.user_id ? 'Enlace para cambiar la contraseña' : 'Crear enlace de invitación'}</button></div>
+      ${persona.user_id ? html`<button data-accion="recuperar" data-id="${persona.id}">Mandar email para cambiar la contraseña</button>`
+        : html`<button data-accion="invitar" data-id="${persona.id}">Crear enlace de invitación</button>`}</div>
     <section><h2>A qué cursos puede entrar</h2>
       ${db.cursos.length ? db.cursos.map((c) => html`<label class="tilde"><input type="checkbox" data-acceso="${c.id}" data-id="${persona.id}" ${suyos.includes(c) && html`checked`}>
         <span>${c.titulo}${!c.publicado && html` <em>(borrador: no lo ve hasta que lo publiques)</em>`}</span></label>`) : html`<p class="nota">Todavía no cargaste cursos.</p>`}</section>
@@ -315,9 +317,18 @@ function avisar(texto) {
 
 function mensajeDe(error) {
   console.error(error);
-  if (error.code === '23505') return 'Ya hay una persona con ese email.';
-  if (/failed to fetch|networkerror|load failed/i.test(error.message)) return 'No hay conexión. Revisá internet y probá de nuevo.';
-  return error.message || 'Algo falló. Probá de nuevo.';
+  return {
+    'auth/invalid-credential': 'El email o la contraseña no coinciden.',
+    'auth/wrong-password': 'El email o la contraseña no coinciden.',
+    'auth/user-not-found': 'El email o la contraseña no coinciden.',
+    'auth/weak-password': 'Esa contraseña es muy fácil. Probá con una más larga.',
+    'auth/invalid-email': 'Ese email no parece válido.',
+    'auth/too-many-requests': 'Hubo muchos intentos seguidos. Esperá unos minutos y probá de nuevo.',
+    'auth/network-request-failed': 'No hay conexión. Revisá internet y probá de nuevo.',
+    unavailable: 'No hay conexión. Revisá internet y probá de nuevo.',
+    'permission-denied': 'Esta cuenta no tiene permiso para hacer eso.',
+    'resource-exhausted': 'La plataforma llegó al límite gratis de hoy. Probá de nuevo mañana.',
+  }[error.code] || (error.code ? 'Algo falló. Probá de nuevo.' : error.message);
 }
 
 function abrirDialogo(contenido) {
@@ -343,7 +354,7 @@ const campo = (etiqueta, nombre, valor, extra = html``) => html`<label>${etiquet
 const campoLargo = (etiqueta, nombre, valor) => html`<label>${etiqueta}<textarea id="d-${nombre}" name="${nombre}" rows="4">${valor}</textarea></label>`;
 
 async function mostrarInvitacion(persona) {
-  const codigo = await datos.invitar(persona.id);
+  const codigo = await datos.invitar(persona);
   const enlace = `${location.href.split('#')[0]}#invitacion-${codigo}`;
   const mensaje = `¡Hola, ${persona.nombre.split(' ')[0]}! Ya tenés tu acceso a los cursos. Entrá a este enlace y creá tu contraseña: ${enlace}`;
   await refrescar();
@@ -369,11 +380,9 @@ function formularioLeccion(leccion, moduloId) {
     if (valores.material_url && !enlaceSeguro(valores.material_url)) throw new Error('El enlace del material tiene que empezar con https://');
     const fila = { ...valores, minutos: valores.minutos ? Number(valores.minutos) : null };
     if (leccion) await datos.cambiar('lecciones', leccion.id, fila);
-    else await datos.crear('lecciones', { ...fila, modulo_id: moduloId, orden: proximoOrden(leccionesDe(moduloId)) });
+    else await datos.crear('lecciones', { ...fila, modulo_id: moduloId });
   }, { borrar: leccion && { accion: 'borrar-leccion', id: leccion.id } });
 }
-
-const proximoOrden = (filas) => Math.max(-1, ...filas.map((f) => f.orden)) + 1;
 
 const formularioCurso = (curso) => abrirFormulario(curso ? 'Editar curso' : 'Nuevo curso', html`
   ${campo('Título', 'titulo', curso?.titulo, html`required`)}
@@ -388,7 +397,7 @@ const formularioModulo = (modulo, cursoId) => abrirFormulario(modulo ? 'Editar m
   campo('Título', 'titulo', modulo?.titulo, html`required`),
   async (valores) => {
     if (modulo) await datos.cambiar('modulos', modulo.id, valores);
-    else await datos.crear('modulos', { ...valores, curso_id: cursoId, orden: proximoOrden(modulosDe(cursoId)) });
+    else await datos.crear('modulos', { ...valores, curso_id: cursoId });
   }, { borrar: modulo && { accion: 'borrar-modulo', id: modulo.id } });
 
 // Qué hace cada botón -----------------------------------------------------------------
@@ -419,20 +428,27 @@ const acciones = {
     ${campo('Email', 'email', '', html`type="email" required`)}
     <fieldset><legend>Cursos</legend>${db.cursos.map((c) => html`<label class="tilde"><input type="checkbox" name="cursos" value="${c.id}"><span>${c.titulo}</span></label>`)}
     ${!db.cursos.length && html`<p class="nota">Todavía no hay cursos. Podés asignarlos después.</p>`}</fieldset>`,
-  async ({ nombre, email }, formulario) => {
-    const persona = await datos.crear('personas', { nombre, email: email.toLowerCase() });
+  async (valores, formulario) => {
+    const email = valores.email.toLowerCase();
+    if (db.personas.some((p) => p.email === email)) throw new Error('Ya hay una persona con ese email.');
+    if (email === sesion.email) throw new Error('Ese es tu email de administración. Usá otro.');
+    const persona = await datos.crear('personas', { nombre: valores.nombre, email });
     for (const cursoId of formulario.getAll('cursos')) await datos.darAcceso(persona.id, cursoId, true);
     await mostrarInvitacion(persona);
     return 'seguir-abierto';
   }, { boton: 'Crear acceso' }),
 
-  invitar({ id }) {
-    const persona = porId('personas', id);
-    if (!persona.user_id) return mostrarInvitacion(persona);
-    confirmar('Crear un enlace nuevo', `La contraseña actual de ${persona.nombre} deja de funcionar y crea otra desde el enlace. Su progreso queda igual.`, 'Crear enlace', async () => {
-      await mostrarInvitacion(persona);
-      return 'seguir-abierto';
-    });
+  invitar: ({ id }) => mostrarInvitacion(porId('personas', id)),
+
+  async recuperar({ id }) {
+    await datos.recuperar(porId('personas', id).email);
+    avisar(datos.demo ? 'En la demo no se mandan emails' : 'Email enviado. Que revise también en spam.');
+  },
+  async olvide() {
+    const email = document.querySelector('.puerta input[name=email]');
+    if (!email.reportValidity()) return;
+    await datos.recuperar(email.value.trim());
+    avisar('Si ese email tiene una cuenta, te llega un enlace para cambiar la contraseña. Revisá también en spam.');
   },
 
   async copiar() {
@@ -482,7 +498,7 @@ const acciones = {
     const filas = tabla === 'modulos' ? modulosDe(fila.curso_id) : leccionesDe(fila.modulo_id);
     const i = filas.indexOf(fila);
     filas.splice(i + Number(paso), 0, filas.splice(i, 1)[0]);
-    for (const [orden, f] of filas.entries()) if (f.orden !== orden) await datos.cambiar(tabla, f.id, { orden });
+    await datos.ordenar(tabla, filas.map((f) => f.id));
     await refrescar();
   },
 

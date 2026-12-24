@@ -1,8 +1,7 @@
-// Datos del proyecto de Supabase (Project Settings > API Keys).
-// La clave "publishable" es pública por diseño: los permisos los controla base-de-datos.sql.
-// Nunca pongas acá la clave "secret" ni "service_role".
-// Si estos dos campos están vacíos, la plataforma abre en modo demo.
+// Datos del proyecto de Firebase (Configuración del proyecto > General > Tus apps).
+// Son públicos por diseño: los permisos los controla firestore.rules.
+// Si firebase está vacío, la plataforma abre en modo demo.
 const CONFIG = {
-  supabaseUrl: '',
-  supabaseClave: '',
+  firebase: null, // { apiKey: '...', authDomain: '...', projectId: '...', appId: '...' }
+  adminUid: '', // El mismo UID que va en firestore.rules
 };
