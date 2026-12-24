@@ -933,3 +933,10 @@ img { max-width: 100%; display: block; }
 }
 
 .problema-body .highlight { white-space: nowrap; }
+
+/* Sobre mí sin foto: texto centrado */
+.sobre.sobre-solo {
+  grid-template-columns: 1fr;
+  max-width: 760px;
+  text-align: center;
+}
